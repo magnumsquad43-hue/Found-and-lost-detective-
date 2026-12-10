@@ -1,7 +1,7 @@
 import { GoogleGenAI, Type } from "@google/genai";
 
 export const GEMINI_FLASH_MODEL = "gemini-2.5-flash";
-export const GEMINI_EMBEDDING_MODEL = "text-embedding-004";
+export const GEMINI_EMBEDDING_MODEL = "gemini-embedding-001";
 
 let genAIClient: GoogleGenAI | null = null;
 
@@ -31,7 +31,7 @@ export async function generateEmbedding(text: string): Promise<number[]> {
 
   const values = response.embeddings?.[0]?.values;
   if (!values || values.length === 0) {
-    throw new Error("Gemini text-embedding-004 returned an empty embedding.");
+    throw new Error("Gemini gemini-embedding-001 returned an empty embedding.");
   }
 
   return values;
