@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { initializeRecoveryLogistics } from "@/lib/agents/logistics-service";
-import { GEMINI_FLASH_MODEL, getGenAIClient, Type } from "@/lib/gemini";
+import { generateContentWithFallback, Type } from "@/lib/gemini";
 import {
   getSupabaseServerClient,
   type ChatTurn,
@@ -45,8 +45,6 @@ async function runCall3AGrader(
   allUserMessages: string[],
   previouslyMatched: string[]
 ): Promise<GraderResponse> {
-  const ai = getGenAIClient();
-
   const sanitizedUserMessages = allUserMessages
     .map(
       (msg, idx) =>
@@ -54,8 +52,7 @@ async function runCall3AGrader(
     )
     .join("\n");
 
-  const response = await ai.models.generateContent({
-    model: GEMINI_FLASH_MODEL,
+  const response = await generateContentWithFallback({
     contents: [
       {
         role: "user",
@@ -121,8 +118,6 @@ async function runCall3AFallbackGrader(
   lostItem: ItemRow,
   allUserMessages: string[]
 ): Promise<GraderResponse> {
-  const ai = getGenAIClient();
-
   const sanitizedUserMessages = allUserMessages
     .map(
       (msg, idx) =>
@@ -130,8 +125,7 @@ async function runCall3AFallbackGrader(
     )
     .join("\n");
 
-  const response = await ai.models.generateContent({
-    model: GEMINI_FLASH_MODEL,
+  const response = await generateContentWithFallback({
     contents: [
       {
         role: "user",
@@ -203,8 +197,6 @@ async function runCall3BQuestioner(params: {
   isFallback: boolean;
   zoneName: string;
 }): Promise<string> {
-  const ai = getGenAIClient();
-
   // SECURITY: Call 3B NEVER receives secret_value from hidden_traits.
   const promptText = params.isFallback
     ? `This found ${params.itemCategory} (${params.publicFeatures}) near ${params.zoneName} has no sealed hidden traits.
@@ -221,8 +213,7 @@ Unmatched hidden trait categories to probe (DO NOT reveal or guess answers): ${J
 Current completed turns: ${params.turnCount} of 3.
 Generate ONE concise, targeted verification question asking the claimant to describe details from the unmatched categories without giving away hints.`;
 
-  const response = await ai.models.generateContent({
-    model: GEMINI_FLASH_MODEL,
+  const response = await generateContentWithFallback({
     contents: [{ role: "user", parts: [{ text: promptText }] }],
     config: {
       systemInstruction:

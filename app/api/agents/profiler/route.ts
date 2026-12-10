@@ -2,9 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import type { Part } from "@google/genai";
 import { runMatchmaker } from "@/lib/agents/matchmaker-service";
 import {
-  GEMINI_FLASH_MODEL,
+  generateContentWithFallback,
   generateEmbedding,
-  getGenAIClient,
   Type,
 } from "@/lib/gemini";
 import {
@@ -58,7 +57,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const ai = getGenAIClient();
     const parts: Part[] = [
       {
         text: `You are Agent 1 (Multimodal Profiler) for a campus Lost & Found Detective system.
@@ -93,8 +91,7 @@ Instructions:
       });
     }
 
-    const extractionResponse = await ai.models.generateContent({
-      model: GEMINI_FLASH_MODEL,
+    const extractionResponse = await generateContentWithFallback({
       contents: [{ role: "user", parts }],
       config: {
         responseMimeType: "application/json",

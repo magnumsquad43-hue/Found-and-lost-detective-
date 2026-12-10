@@ -1,4 +1,8 @@
-import { GEMINI_FLASH_MODEL, getGenAIClient, generateEmbedding, Type } from "@/lib/gemini";
+import {
+  generateContentWithFallback,
+  generateEmbedding,
+  Type,
+} from "@/lib/gemini";
 import {
   calculateDeterministicScore,
   calculateDeterministicScoreBreakdown,
@@ -29,10 +33,7 @@ async function computeVisualSimilarity(
   lostItem: Pick<ItemRow, "category" | "public_features" | "zone_name">,
   foundItem: Pick<ItemRow, "category" | "public_features" | "zone_name">
 ): Promise<{ visual_similarity: number; reasoning: string }> {
-  const ai = getGenAIClient();
-
-  const response = await ai.models.generateContent({
-    model: GEMINI_FLASH_MODEL,
+  const response = await generateContentWithFallback({
     contents: [
       {
         role: "user",
