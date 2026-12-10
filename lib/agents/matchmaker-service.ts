@@ -143,96 +143,97 @@ export async function runMatchmaker(itemId: string): Promise<{
   }
 
   const candidateList = (candidates || []) as MatchedItemCandidate[];
-  const results: MatchCandidateResult[] = [];
-  let claimsCreated = 0;
 
-  for (const candidate of candidateList) {
-    const lostItem = sourceItem.type === "LOST" ? sourceItem : candidate;
-    const foundItem = sourceItem.type === "FOUND" ? sourceItem : candidate;
+  const results = await Promise.all(
+    candidateList.map(async (candidate): Promise<MatchCandidateResult> => {
+      const lostItem = sourceItem.type === "LOST" ? sourceItem : candidate;
+      const foundItem = sourceItem.type === "FOUND" ? sourceItem : candidate;
 
-    const { visual_similarity, reasoning } = await computeVisualSimilarity(
-      lostItem,
-      foundItem
-    );
+      const { visual_similarity, reasoning } = await computeVisualSimilarity(
+        lostItem,
+        foundItem
+      );
 
-    const distanceMeters = haversineMeters(
-      lostItem.zone_lat,
-      lostItem.zone_lng,
-      foundItem.zone_lat,
-      foundItem.zone_lng
-    );
+      const distanceMeters = haversineMeters(
+        lostItem.zone_lat,
+        lostItem.zone_lng,
+        foundItem.zone_lat,
+        foundItem.zone_lng
+      );
 
-    const hoursElapsed =
-      (new Date(foundItem.event_timestamp).getTime() -
-        new Date(lostItem.event_timestamp).getTime()) /
-      (1000 * 60 * 60);
+      const hoursElapsed =
+        (new Date(foundItem.event_timestamp).getTime() -
+          new Date(lostItem.event_timestamp).getTime()) /
+        (1000 * 60 * 60);
 
-    const totalScore = calculateDeterministicScore(
-      visual_similarity,
-      distanceMeters,
-      hoursElapsed
-    );
+      const totalScore = calculateDeterministicScore(
+        visual_similarity,
+        distanceMeters,
+        hoursElapsed
+      );
 
-    const breakdown = calculateDeterministicScoreBreakdown(
-      visual_similarity,
-      distanceMeters,
-      hoursElapsed
-    );
+      const breakdown = calculateDeterministicScoreBreakdown(
+        visual_similarity,
+        distanceMeters,
+        hoursElapsed
+      );
 
-    let claimCreated = false;
-    let createdClaim: ClaimRow | undefined;
+      let claimCreated = false;
+      let createdClaim: ClaimRow | undefined;
 
-    if (totalScore >= 70) {
-      const { data: existingClaim } = await supabase
-        .from("claims")
-        .select("*")
-        .eq("lost_item_id", lostItem.id)
-        .eq("found_item_id", foundItem.id)
-        .maybeSingle();
-
-      if (existingClaim) {
-        createdClaim = existingClaim;
-      } else {
-        const { data: insertedClaim, error: insertError } = await supabase
+      if (totalScore >= 70) {
+        const { data: existingClaim } = await supabase
           .from("claims")
-          .insert({
-            lost_item_id: lostItem.id,
-            found_item_id: foundItem.id,
-            match_score: totalScore,
-            status: "MATCH_PENDING",
-            chat_history: [
-              {
-                role: "system",
-                content: `Agent 2 Matchmaker paired items (Score: ${totalScore}/100 | Visual: ${visual_similarity}, Geo: ${breakdown.geoScore} (${breakdown.haversineMeters}m), Time: ${breakdown.timeScore} (${breakdown.hoursElapsed}h)).`,
-                timestamp: new Date().toISOString(),
-              },
-            ],
-          })
           .select("*")
-          .single();
+          .eq("lost_item_id", lostItem.id)
+          .eq("found_item_id", foundItem.id)
+          .maybeSingle();
 
-        if (!insertError && insertedClaim) {
-          claimCreated = true;
-          createdClaim = insertedClaim;
-          claimsCreated += 1;
+        if (existingClaim) {
+          createdClaim = existingClaim;
+        } else {
+          const { data: insertedClaim, error: insertError } = await supabase
+            .from("claims")
+            .insert({
+              lost_item_id: lostItem.id,
+              found_item_id: foundItem.id,
+              match_score: totalScore,
+              status: "MATCH_PENDING",
+              chat_history: [
+                {
+                  role: "system",
+                  content: `Agent 2 Matchmaker paired items (Score: ${totalScore}/100 | Visual: ${visual_similarity}, Geo: ${breakdown.geoScore} (${breakdown.haversineMeters}m), Time: ${breakdown.timeScore} (${breakdown.hoursElapsed}h)).`,
+                  timestamp: new Date().toISOString(),
+                },
+              ],
+            })
+            .select("*")
+            .single();
+
+          if (!insertError && insertedClaim) {
+            claimCreated = true;
+            createdClaim = insertedClaim;
+          }
         }
       }
-    }
 
-    results.push({
-      candidate_id: candidate.id,
-      lost_item_id: lostItem.id,
-      found_item_id: foundItem.id,
-      visual_similarity,
-      visual_reasoning: reasoning,
-      haversine_meters: breakdown.haversineMeters,
-      hours_elapsed: breakdown.hoursElapsed,
-      total_score: totalScore,
-      breakdown,
-      claim_created: claimCreated,
-      claim: createdClaim,
-    });
-  }
+      return {
+        candidate_id: candidate.id,
+        lost_item_id: lostItem.id,
+        found_item_id: foundItem.id,
+        visual_similarity,
+        visual_reasoning: reasoning,
+        haversine_meters: breakdown.haversineMeters,
+        hours_elapsed: breakdown.hoursElapsed,
+        total_score: totalScore,
+        breakdown,
+        claim_created: claimCreated,
+        claim: createdClaim,
+      };
+    })
+  );
+
+  const claimsCreated = results.filter((r) => r.claim_created).length;
 
   return {
     source_item_id: itemId,

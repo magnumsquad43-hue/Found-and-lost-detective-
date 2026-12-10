@@ -13,6 +13,8 @@ import {
   type ItemType,
 } from "@/lib/supabase";
 
+export const maxDuration = 60;
+
 interface ProfilerRequestBody {
   type: ItemType;
   user_id: string;

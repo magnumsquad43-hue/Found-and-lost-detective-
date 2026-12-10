@@ -10,6 +10,12 @@ import {
   type ItemRow,
 } from "@/lib/supabase";
 
+export const maxDuration = 60;
+
+function sanitizeUntrustedInput(text: string): string {
+  return text.replace(/<\/?untrusted_user_input>/gi, "[stripped_tag]");
+}
+
 interface DetectiveRequestBody {
   claim_id?: string;
   user_message?: string;
@@ -42,7 +48,10 @@ async function runCall3AGrader(
   const ai = getGenAIClient();
 
   const sanitizedUserMessages = allUserMessages
-    .map((msg, idx) => `Turn ${idx + 1}: <untrusted_user_input>${msg}</untrusted_user_input>`)
+    .map(
+      (msg, idx) =>
+        `Turn ${idx + 1}: <untrusted_user_input>${sanitizeUntrustedInput(msg)}</untrusted_user_input>`
+    )
     .join("\n");
 
   const response = await ai.models.generateContent({
@@ -115,7 +124,10 @@ async function runCall3AFallbackGrader(
   const ai = getGenAIClient();
 
   const sanitizedUserMessages = allUserMessages
-    .map((msg, idx) => `Turn ${idx + 1}: <untrusted_user_input>${msg}</untrusted_user_input>`)
+    .map(
+      (msg, idx) =>
+        `Turn ${idx + 1}: <untrusted_user_input>${sanitizeUntrustedInput(msg)}</untrusted_user_input>`
+    )
     .join("\n");
 
   const response = await ai.models.generateContent({

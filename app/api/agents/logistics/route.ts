@@ -5,6 +5,8 @@ import {
   type LogisticsAction,
 } from "@/lib/agents/logistics-service";
 
+export const maxDuration = 60;
+
 interface LogisticsRequestBody {
   claim_id?: string;
   action?: LogisticsAction;

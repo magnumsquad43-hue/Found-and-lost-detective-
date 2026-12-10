@@ -46,10 +46,9 @@ CREATE TABLE IF NOT EXISTS items (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Vector index for cosine similarity lookups
+-- Vector index for cosine similarity lookups (HNSW keeps 100% recall on small tables)
 CREATE INDEX IF NOT EXISTS items_embedding_cosine_idx
-  ON items USING ivfflat (embedding vector_cosine_ops)
-  WITH (lists = 100);
+  ON items USING hnsw (embedding vector_cosine_ops);
 
 CREATE INDEX IF NOT EXISTS items_type_category_status_idx
   ON items (type, category, status);
@@ -145,5 +144,11 @@ GRANT ALL ON TABLE items, claims TO postgres, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION match_opposite_items(vector(768), TEXT, TEXT, TIMESTAMPTZ)
   TO postgres, anon, authenticated, service_role;
 
--- Enable Supabase Realtime on Blackboard tables
-ALTER PUBLICATION supabase_realtime ADD TABLE items, claims;
+-- Enable Supabase Realtime on Blackboard tables (idempotent)
+DO $$
+BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE items, claims;
+EXCEPTION
+  WHEN duplicate_object THEN NULL;
+END
+$$;
