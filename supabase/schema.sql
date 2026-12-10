@@ -136,5 +136,14 @@ AS $$
   LIMIT 3;
 $$;
 
+-- Ensure Supabase API roles have permissions on Blackboard tables & RPC
+ALTER TABLE items DISABLE ROW LEVEL SECURITY;
+ALTER TABLE claims DISABLE ROW LEVEL SECURITY;
+
+GRANT USAGE ON SCHEMA public TO postgres, anon, authenticated, service_role;
+GRANT ALL ON TABLE items, claims TO postgres, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION match_opposite_items(vector(768), TEXT, TEXT, TIMESTAMPTZ)
+  TO postgres, anon, authenticated, service_role;
+
 -- Enable Supabase Realtime on Blackboard tables
 ALTER PUBLICATION supabase_realtime ADD TABLE items, claims;
