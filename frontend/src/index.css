@@ -1,0 +1,7 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    @apply bg-green-50 text-gray-900 min-h-screen;
+  }
+}
